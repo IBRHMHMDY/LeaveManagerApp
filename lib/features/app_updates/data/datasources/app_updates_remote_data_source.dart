@@ -42,7 +42,7 @@ class AppUpdatesRemoteDataSourceImpl implements AppUpdatesRemoteDataSource {
         final responseData = response.data['data'] ?? response.data;
         return AppUpdateModel.fromJson(responseData);
       } else {
-        throw ServerException('Failed to check updates', statusCode: statusCode);
+        throw ServerException('تعذر فحص التحديثات حاول بعد شويه', statusCode: statusCode);
       }
     } on DioException catch (dioError, stackTrace) {
       debugPrint('Dio Check Update Error: $dioError\n$stackTrace');

@@ -31,9 +31,12 @@ import 'package:leave_manager/features/settings/presentation/widgets/app_version
 import 'package:leave_manager/features/splash/presentation/widgets/custom_app_logo.dart';
 import 'package:leave_manager/shared/widgets/overlays/app_toast.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:leave_manager/features/app_updates/domain/entities/app_update_info.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  /// True when the user tapped retry: skip the long splash delay.
+  final bool fastBoot;
+  const SplashScreen({super.key, this.fastBoot = false});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -84,7 +87,8 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _initializeApp() async {
     try {
-      await Future.delayed(const Duration(milliseconds: 3000));
+      final delay = widget.fastBoot ? 400 : 3000;
+      await Future.delayed(Duration(milliseconds: delay));
       if (mounted) {
         // الخطوة 1: فحص التحديثات أولاً (سيتم إكمال الدورة عبر الـ Listener)
         context.read<AppUpdateCubit>().checkForUpdates();
@@ -96,6 +100,28 @@ class _SplashScreenState extends State<SplashScreen>
         context.go(AppRouter.setup);
       }
     }
+  }
+
+  /// Continues the normal boot: settings check, then SettingsBloc does the rest.
+  void _continueBoot() {
+    if (context.read<SettingsBloc>().state is SettingsInitial) {
+      context.read<SettingsBloc>().add(CheckSettingsEvent());
+    }
+  }
+
+  /// Optional update dialog: any dismissal closes it and the app continues.
+  /// Nothing is stored, so the dialog comes back on the next open.
+  Future<void> _showOptionalUpdateDialog(AppUpdateInfo info) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => UpdateAlertDialog(
+        message: info.releaseNotes,
+        storeUrl: info.storeUrl,
+      ),
+    );
+    if (!mounted) return;
+    _continueBoot();
   }
 
   Future<String?> _triggerBackgroundPushSync() async {
@@ -156,31 +182,19 @@ class _SplashScreenState extends State<SplashScreen>
       listeners: [
         BlocListener<AppUpdateCubit, AppUpdateState>(
           listener: (context, state) {
-            if (state is AppUpdateAvailable) {
-              if (state.updateInfo.forceUpdate) {
-                context.go(
-                  AppRouter.forceUpdate,
-                  extra: state.updateInfo.message,
-                );
-              } else {
-                showDialog(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (dialogContext) => UpdateAlertDialog(
-                    message: state.updateInfo.message,
-                    onSkip: () {
-                      context.read<SettingsBloc>().add(CheckSettingsEvent());
-                    },
-                  ),
-                );
-              }
+            if (state is AppMaintenance) {
+              // Maintenance is maintenance: its own screen, no store button.
+              context.go(AppRouter.maintenance, extra: state.info);
+            } else if (state is AppForceUpdate) {
+              context.go(AppRouter.forceUpdate, extra: state.info);
+            } else if (state is AppOptionalUpdate) {
+              _showOptionalUpdateDialog(state.info);
             } else if (state is AppUpdateError) {
+              // Check failed: Arabic warning, the app continues normally.
               AppToast.showWarning(context, state.message);
-              context.read<SettingsBloc>().add(CheckSettingsEvent());
+              _continueBoot();
             } else if (state is AppVersionLoaded) {
-              if (context.read<SettingsBloc>().state is SettingsInitial) {
-                context.read<SettingsBloc>().add(CheckSettingsEvent());
-              }
+              _continueBoot();
             }
           },
         ),

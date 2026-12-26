@@ -1,7 +1,7 @@
 name: leave_manager
 description: "Leave Manager App - مدير اجازاتى - تتبع إجازاتك بذكاء وسهولة."
 publish_to: 'none'
-version: 1.4.1+9 # previous Release: 1.4.0+8
+version: 1.4.2+10 # previous Release: 1.4.1+9
 
 environment:
   sdk: ^3.11.5
