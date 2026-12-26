@@ -12,6 +12,8 @@ import 'package:leave_manager/features/rest_allowances/presentation/screens/rest
 import 'package:leave_manager/features/settings/presentation/screens/settings_screen.dart';
 import 'package:leave_manager/features/settings/presentation/widgets/settings_header.dart';
 import 'package:leave_manager/features/splash/presentation/screens/splash_screen.dart';
+import 'package:leave_manager/features/app_updates/domain/entities/app_update_info.dart';
+import 'package:leave_manager/features/app_updates/presentation/screens/maintenance_screen.dart';
 
 /// مفتاح الملاحة الجذري للتطبيق لفتح الشاشات المستقلة فوق BottomNavigationBar.
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -46,12 +48,22 @@ abstract final class AppRouter {
 
   static const String forceUpdate = '/force-update';
 
+  /// Maintenance screen route.
+  static const String maintenance = '/maintenance';
+
   /// إعدادات GoRouter شاملة كافة المسارات والـ StatefulShellRoute.
   static final GoRouter router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: splash,
     routes: [
-      GoRoute(path: splash, builder: (context, state) => const SplashScreen()),
+      GoRoute(
+        path: splash,
+        builder: (context, state) {
+          // extra = true means retry: skip the long splash delay.
+          final fastBoot = state.extra == true;
+          return SplashScreen(fastBoot: fastBoot);
+        },
+      ),
       GoRoute(
         path: setup,
         builder: (context, state) => const Scaffold(
@@ -70,11 +82,22 @@ abstract final class AppRouter {
         builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
+        path: maintenance,
+        builder: (context, state) {
+          final info = state.extra is AppUpdateInfo
+              ? state.extra as AppUpdateInfo
+              : null;
+          return MaintenanceScreen(info: info);
+        },
+      ),
+      GoRoute(
         path: forceUpdate,
         builder: (context, state) {
-          // استقبال رسالة مخصصة من الباكند إن وجدت
-          final message = state.extra as String?;
-          return ForceUpdateScreen(message: message);
+          // The full update state comes from the splash.
+          final info = state.extra is AppUpdateInfo
+              ? state.extra as AppUpdateInfo
+              : null;
+          return ForceUpdateScreen(info: info);
         },
       ),
       // Bottom Navigation StatefulShellRoute
